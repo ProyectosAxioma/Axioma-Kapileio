@@ -8,15 +8,25 @@ import type { ImageMetadata } from 'astro';
 interface Props {
 	title: string;
 	description?: string;
-	image?: ImageMetadata;
+	image?: ImageMetadata | string;
+	noindex?: boolean;
+	canonicalURL?: string;
+	ogType?: 'website' | 'article';
 }
 
-const { title, description = SITE_DESCRIPTION, image } = Astro.props;
+const { title, description = SITE_DESCRIPTION, image, noindex = false, canonicalURL, ogType = 'website' } = Astro.props;
 ---
 <!doctype html>
 <html lang="es-MX">
 	<head>
-		<BaseHead title={title} description={description} image={image} />
+		<BaseHead
+			title={title}
+			description={description}
+			image={image}
+			noindex={noindex}
+			canonicalURL={canonicalURL}
+			ogType={ogType}
+		/>
 	</head>
 	<body>
 		<Header />

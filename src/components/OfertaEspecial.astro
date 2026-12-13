@@ -3,71 +3,108 @@
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import { Menu } from '../consts';
+import { ordenarProductos } from '../data/productos';
+import { formatearPrecio } from '../utils/formato';
 import VistaProducto from './VistaProducto.astro';
+
 const esmenu = Menu;
-const productos = await getCollection('productos');
+const productos = ordenarProductos(await getCollection('productos'));
+
 // Filtramos solo los productos con descuento válido O promoción por cantidad (2x1, 3x2) Y que tengan stock
-const ofertas = productos.filter(p => {
+const ofertas = productos.filter((p) => {
     if (!p.data.disponibilidad) return false;
-    const tieneDescuento = p.data.precioDescuento != null && p.data.precioDescuento < p.data.precio;
-    const tienePromo = p.data.promocion && p.data.promocion !== 'ninguna';
+    const tieneDescuento =
+        typeof p.data.precioDescuento === 'number' &&
+        p.data.precioDescuento > 0 &&
+        p.data.precioDescuento < p.data.precio;
+    const tienePromo = Boolean(p.data.promocion && p.data.promocion !== 'ninguna');
     return tieneDescuento || tienePromo;
 });
-// Si no hay ninguna oferta activa, el componente se autodestruye y no renderiza nada
-if (ofertas.length === 0) {
-    return;
-}
-// Seleccionamos una oferta al azar
-const indiceAzar = Math.floor(Math.random() * ofertas.length);
-const productoOferta = ofertas[indiceAzar];
 
-const tienePromoCantidad = Boolean(productoOferta.data.promocion && productoOferta.data.promocion !== 'ninguna');
-const tieneDescuentoPrecio = Boolean(productoOferta.data.precioDescuento != null && productoOferta.data.precioDescuento < productoOferta.data.precio);
+// Selección determinística: prioriza promociones/mayor descuento y productos destacados
+const productoOferta =
+    [...ofertas].sort((a, b) => {
+        if (a.data.destacado !== b.data.destacado) return a.data.destacado ? -1 : 1;
+        const descA =
+            typeof a.data.precioDescuento === 'number' &&
+            a.data.precioDescuento > 0 &&
+            a.data.precio > 0 &&
+            a.data.precioDescuento < a.data.precio
+                ? (a.data.precio - a.data.precioDescuento) / a.data.precio
+                : 0;
+        const descB =
+            typeof b.data.precioDescuento === 'number' &&
+            b.data.precioDescuento > 0 &&
+            b.data.precio > 0 &&
+            b.data.precioDescuento < b.data.precio
+                ? (b.data.precio - b.data.precioDescuento) / b.data.precio
+                : 0;
+        if (descB !== descA) return descB - descA;
+        return a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
+    })[0] ?? null;
 
-// Calculamos el porcentaje de descuento automáticamente si aplica
-const precioNormal = productoOferta.data.precio;
-const precioRebajado = tieneDescuentoPrecio ? (productoOferta.data.precioDescuento as number) : precioNormal;
-const porcentajeDescuento = tieneDescuentoPrecio ? Math.round(((precioNormal - precioRebajado) / precioNormal) * 100) : 0;
+const tienePromoCantidad = Boolean(
+    productoOferta?.data.promocion && productoOferta.data.promocion !== 'ninguna'
+);
+const precioDescuento = productoOferta?.data.precioDescuento;
+const tieneDescuentoPrecio = Boolean(
+    productoOferta &&
+        typeof precioDescuento === 'number' &&
+        precioDescuento > 0 &&
+        precioDescuento < productoOferta.data.precio
+);
+const precioNormal = productoOferta?.data.precio ?? 0;
+const precioRebajado =
+    tieneDescuentoPrecio && typeof precioDescuento === 'number' ? precioDescuento : precioNormal;
+const porcentajeDescuento =
+    tieneDescuentoPrecio && precioNormal > 0
+        ? Math.round(((precioNormal - precioRebajado) / precioNormal) * 100)
+        : 0;
 ---
-<section class="py-8 my-12 px-4 max-w-7xl mx-auto">
+{productoOferta && (
+    <section class="py-8 my-12 px-4 max-w-7xl mx-auto">
 <!-- Contenedor principal con fondo gris claro y bordes muy redondeados -->
-    <div class="bg-base-200 rounded-[2rem] overflow-hidden flex flex-col md:flex-row items-center justify-between p-8 md:p-16 gap-8">
-    
+        <div class="bg-base-200 rounded-[2rem] overflow-hidden flex flex-col md:flex-row items-center justify-between p-8 md:p-16 gap-8">
 <!-- Columna Izquierda: Textos y Botón -->
-        <div class="flex-1 text-center md:text-left flex flex-col items-center md:items-start max-w-xl">
-            <span class="text-sm md:text-base font-bold uppercase tracking-wide mb-4 flex items-center gap-2">
-                Oferta especial
-                {tienePromoCantidad && (
-                    <span class="badge badge-warning font-bold">¡{productoOferta.data.promocion}!</span>
-                )}
-            </span>
+            <div class="flex-1 text-center md:text-left flex flex-col items-center md:items-start max-w-xl">
+                <span class="text-sm md:text-base font-bold uppercase tracking-wide mb-4 flex items-center gap-2">
+                    Oferta especial
+                    {tienePromoCantidad && (
+                        <span class="badge badge-warning font-bold">¡{productoOferta.data.promocion}!</span>
+                    )}
+                </span>
 <!-- Título principal inyectando la promoción o porcentaje calculado -->
-            <h2 class="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight mb-6">
-                {productoOferta.data.nombre} <br/>
-                {tienePromoCantidad ? (
-                    <>¡Llévatelo al {productoOferta.data.promocion}!</>
+                <h2 class="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight mb-6">
+                    {productoOferta.data.nombre} <br />
+                    {tienePromoCantidad ? (
+                        <>¡Llévatelo al {productoOferta.data.promocion}!</>
+                    ) : porcentajeDescuento >= 1 ? (
+                        <>¡Obtén un {porcentajeDescuento}% de descuento!</>
+                    ) : (
+                        <>¡A solo {formatearPrecio(precioRebajado)}!</>
+                    )}
+                </h2>
+                <p class="text-base md:text-lg opacity-70 mb-8">
+                    ¡No te lo pierdas!
+                </p>
+                {esmenu ? (
+                    <VistaProducto producto={productoOferta} prefijoId="oferta" />
                 ) : (
-                    <>¡Obtén un {porcentajeDescuento}% de descuento!</>
+                    <a href={`/productos/${productoOferta.id}`} class="btn btn-primary btn-lg rounded-none px-10">
+                        Comprar ahora
+                    </a>
                 )}
-            </h2>
-            <p class="text-base md:text-lg opacity-70 mb-8">
-                ¡No te lo pierdas!
-            </p>
-            {esmenu ?
-                <VistaProducto producto={productoOferta} />
-            :
-                <a href={`/productos/${productoOferta.id}`} class="btn btn-primary btn-lg rounded-none px-10">
-                    Comprar ahora
-                </a>
-            }
-        </div>
+            </div>
 <!-- Columna Derecha: Imagen -->
-        <div class="flex-1 w-full max-w-sm md:max-w-md lg:max-w-lg">
-            <Image 
-            src={productoOferta.data.imagenPrincipal} 
-            alt={`Oferta en ${productoOferta.data.nombre}`} 
-            class="w-full h-auto object-contain drop-shadow-2xl"
-            />
+            <div class="flex-1 w-full max-w-sm md:max-w-md lg:max-w-lg">
+                <Image
+                    src={productoOferta.data.imagenPrincipal}
+                    alt={`Oferta en ${productoOferta.data.nombre}`}
+                    width={Math.min(960, productoOferta.data.imagenPrincipal.width)}
+                    loading="lazy"
+                    class="w-full h-auto object-contain drop-shadow-2xl"
+                />
+            </div>
         </div>
-    </div>
-</section>
+    </section>
+)}

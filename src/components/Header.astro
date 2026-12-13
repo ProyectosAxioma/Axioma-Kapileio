@@ -1,94 +1,165 @@
 ---
-import { SITE_TITLE, Menu } from '../consts';
+import { Menu, SITE_TITLE, TEMA_CLARO, TEMA_OSCURO } from '../consts';
 import HeaderLink from './HeaderLink.astro';
 import CarritoModal from './CarritoModal.astro';
 import { Icon } from 'astro-icon/components';
 ---
 
-<header>
-    <div class="navbar shadow-lg">
+<header class="sticky top-0 z-50">
+    <div class="navbar bg-base-100 shadow-lg">
         <div class="navbar-start w-auto px-1">
             <div class="drawer w-auto z-50">
-                <input id="my-drawer-5" type="checkbox" class="drawer-toggle" />
+                <input id="my-drawer-5" type="checkbox" class="drawer-toggle" aria-label="Alternar menú de navegación" />
 <!-- Icono de menú -->
                 <div class="drawer-content">
-                    <label for="my-drawer-5" class="drawer-button btn btn-square btn-ghost">
+                    <label
+                        for="my-drawer-5"
+                        aria-label="Abrir menú de navegación"
+                        class="drawer-button btn btn-square btn-ghost"
+                    >
                         <Icon name="tabler:align-justified" class="w-6 h-6 stroke-2" />
                     </label>
                 </div>
                 <div class="drawer-side">
-                    <label for="my-drawer-5" aria-label="close sidebar" class="drawer-overlay"></label>
-<!--Opciones del drawer -->
-                    <ul class="menu bg-base-200 min-h-full w-80 p-4 text-xl">
-                        <div class="my-6 flex w-full font-semibold gap-2">
-                            <Icon name="tabler:bowl-chopsticks" class="w-6 h-6 stroke-2" />  {SITE_TITLE}
+                    <label for="my-drawer-5" aria-label="Cerrar menú lateral" class="drawer-overlay"></label>
+<!-- Opciones del drawer -->
+                    <aside class="bg-base-200 min-h-full w-72 max-w-[85vw] sm:w-80 p-4 text-xl">
+                        <div class="flex items-center justify-between gap-2 my-4 px-2">
+                            <div class="flex items-center font-semibold gap-2 min-w-0">
+                                <Icon name="tabler:bowl-chopsticks" class="w-6 h-6 stroke-2 shrink-0" />
+                                <span class="truncate">{SITE_TITLE}</span>
+                            </div>
+                            <button
+                                type="button"
+                                id="btn-cerrar-drawer"
+                                class="btn btn-sm btn-circle btn-ghost shrink-0"
+                                aria-label="Cerrar menú de navegación"
+                            >
+                                <Icon name="tabler:x" class="w-5 h-5" />
+                            </button>
                         </div>
-                        <li><HeaderLink href="/">Inicio</HeaderLink></li>
-                        <li><HeaderLink href="/productos">Productos</HeaderLink></li>
-                        <li><HeaderLink href="/avisos">Avisos y promociones</HeaderLink></li>
-                        <li><HeaderLink href="/nosotros">Sobre nosotros</HeaderLink></li>
-                    </ul>
+                        <ul id="drawer-nav-links" class="menu w-full p-0 text-xl py-2">
+                            <li><HeaderLink href="/">Inicio</HeaderLink></li>
+                            <li><HeaderLink href="/productos">Productos</HeaderLink></li>
+                            <li><HeaderLink href="/avisos">Avisos y promociones</HeaderLink></li>
+                            <li><HeaderLink href="/nosotros">Sobre nosotros</HeaderLink></li>
+                            <li><HeaderLink href="/contacto">Contacto</HeaderLink></li>
+                        </ul>
+                    </aside>
                 </div>
             </div>
 <!-- Logo y nombre del sitio -->
             <div class="px-1">
-                <a href="/" class="btn btn-ghost text-2xl">
-                    <Icon name="tabler:bowl-chopsticks" class="w-6 h-6 stroke-2" />  {SITE_TITLE}
+                <a href="/" class="btn btn-ghost text-xl sm:text-2xl gap-2" aria-label={`Ir al inicio de ${SITE_TITLE}`}>
+                    <Icon name="tabler:bowl-chopsticks" class="w-6 h-6 stroke-2 shrink-0" />
+                    <span class="truncate">{SITE_TITLE}</span>
                 </a>
             </div>
         </div>
-<!--Barra de busqueda -->
-        <div class="navbar-center flex-1 px-4">
-            <form action="/productos" method="GET" class="w-full">
-                <label class="input w-full rounded-full flex items-center gap-2 bg-base-200">
-                    <input type="text" name="q" placeholder="Busca tu producto..." class="grow" />
-                    <Icon name="tabler:search" class="w-6 h-6 stroke-2" />
-                </label>
+<!-- Barra de búsqueda (escritorio) -->
+        <div class="navbar-center flex-1 min-w-0 px-4 sm:px-6 lg:px-10">
+            <form action="/productos" method="get" class="hidden sm:flex w-full join">
+                <input
+                    type="search"
+                    name="q"
+                    placeholder="Busca tu producto..."
+                    aria-label="Buscar productos"
+                    class="input input-sm md:input-md join-item flex-1 w-full bg-base-200 input-busqueda-productos"
+                />
+                <button type="submit" class="btn btn-primary btn-sm md:btn-md join-item shrink-0" aria-label="Buscar">
+                    <Icon name="tabler:search" class="w-5 h-5" />
+                </button>
             </form>
         </div>
-        <div class="navbar-end w-auto px-4 flex items-center gap-1">
-<!--Botón para cambiar de temas -->
+        <div class="navbar-end w-auto px-2 sm:px-4 flex items-center gap-1">
+<!-- Botón para cambiar de temas -->
             <label class="swap swap-rotate btn btn-ghost btn-circle">
-                <input type="checkbox" id="theme-toggle" />
+                <input
+                    type="checkbox"
+                    id="theme-toggle"
+                    aria-label="Cambiar entre tema claro y oscuro"
+                />
                 <Icon name="tabler:sun-filled" class="w-6 h-6 stroke-2 text-yellow-500 swap-off" />
                 <Icon name="tabler:moon-filled" class="w-6 h-6 stroke-2 text-blue-300 swap-on" />
             </label>
             {!Menu && <CarritoModal />}
         </div>
     </div>
+<!-- Barra de búsqueda (móvil) -->
+    <div class="sm:hidden px-4 py-2 bg-base-100 border-b border-base-300">
+        <form action="/productos" method="get" class="flex w-full join">
+            <input
+                type="search"
+                name="q"
+                placeholder="Busca tu producto..."
+                aria-label="Buscar productos"
+                class="input input-sm join-item w-full bg-base-200 input-busqueda-productos"
+            />
+            <button type="submit" class="btn btn-primary btn-sm join-item shrink-0" aria-label="Buscar">
+                <Icon name="tabler:search" class="w-4 h-4" />
+            </button>
+        </form>
+    </div>
 </header>
-<script is:inline>
-//Temas
-    const TEMA_CLARO = 'caramellatte';
-    const TEMA_OSCURO = 'coffee';
-  
-    const themeToggle = document.getElementById('theme-toggle');
-    const htmlElement = document.documentElement;
+<script is:inline data-tema-claro={TEMA_CLARO} data-tema-oscuro={TEMA_OSCURO}>
+    (function () {
+        const scriptEl = document.currentScript;
+        const temaClaro = scriptEl?.getAttribute('data-tema-claro') || 'caramellatte';
+        const temaOscuro = scriptEl?.getAttribute('data-tema-oscuro') || 'coffee';
+        const themeToggle = document.getElementById('theme-toggle');
+        const htmlElement = document.documentElement;
 
-//Lectura del sistema y sus preferencias de tema
-    const temaGuardado = localStorage.getItem('preferencia-tema');
-    const sistemaOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        let temaGuardado = null;
+        try {
+            temaGuardado = localStorage.getItem('preferencia-tema');
+        } catch (e) {}
 
-//Aplicamos tema
-    const aplicarTema = (esOscuro) => {
-        htmlElement.setAttribute('data-theme', esOscuro ? TEMA_OSCURO : TEMA_CLARO);
-        if (themeToggle) themeToggle.checked = esOscuro;
-    };
+        const sistemaOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-//Se decide el tema a cargar
-    if (temaGuardado === 'oscuro' || (!temaGuardado && sistemaOscuro)) {
-        aplicarTema(true);
-    }
-    else {
-        aplicarTema(false);
-    }
+        const aplicarTema = (esOscuro) => {
+            htmlElement.setAttribute('data-theme', esOscuro ? temaOscuro : temaClaro);
+            htmlElement.classList.toggle('dark', esOscuro);
+            if (themeToggle) themeToggle.checked = esOscuro;
+        };
 
-//Leemos el botón
-    if (themeToggle) {
-        themeToggle.addEventListener('change', (e) => {
-            const activarOscuro = e.target.checked;
-            aplicarTema(activarOscuro);
-            localStorage.setItem('preferencia-tema', activarOscuro ? 'oscuro' : 'claro');
-        });
-    }
+        aplicarTema(temaGuardado === 'oscuro' || (!temaGuardado && sistemaOscuro));
+
+        if (themeToggle) {
+            themeToggle.addEventListener('change', (e) => {
+                const activarOscuro = e.target.checked;
+                aplicarTema(activarOscuro);
+                try {
+                    localStorage.setItem('preferencia-tema', activarOscuro ? 'oscuro' : 'claro');
+                } catch (err) {}
+            });
+        }
+
+// Cerrar drawer automáticamente al elegir un enlace, pulsar X o presionar Escape
+        const drawerToggle = document.getElementById('my-drawer-5');
+        const drawerLinks = document.querySelectorAll('#drawer-nav-links a');
+        const btnCerrarDrawer = document.getElementById('btn-cerrar-drawer');
+        if (drawerToggle) {
+            drawerLinks.forEach((link) => {
+                link.addEventListener('click', () => {
+                    drawerToggle.checked = false;
+                });
+            });
+            btnCerrarDrawer?.addEventListener('click', () => {
+                drawerToggle.checked = false;
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && drawerToggle.checked) {
+                    drawerToggle.checked = false;
+                }
+            });
+        }
+
+// Sincronizamos el valor del buscador de productos con el parámetro ?q= de la URL
+        const terminoActual = (new URLSearchParams(window.location.search).get('q') || '').trim();
+        if (terminoActual) {
+            document.querySelectorAll('.input-busqueda-productos').forEach((input) => {
+                input.value = terminoActual;
+            });
+        }
+    })();
 </script>

@@ -1,19 +1,113 @@
 ---
 import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
+import { Font, getImage } from 'astro:assets';
 import FallbackImage from '../assets/blog-placeholder-1.jpg';
-import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
-import { Font } from 'astro:assets';
+import {
+	SITE_DESCRIPTION,
+	SITE_KEYWORDS,
+	SITE_TITLE,
+	SITE_URL,
+	TEMA_CLARO,
+	TEMA_OSCURO,
+} from '../consts';
+import { normalizarUrlExterna, obtenerDatosContacto } from '../data/contacto';
 
 interface Props {
 	title: string;
 	description?: string;
-	image?: ImageMetadata;
+	image?: ImageMetadata | string;
+	noindex?: boolean;
+	canonicalURL?: string;
+	ogType?: 'website' | 'article';
 }
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const {
+	title,
+	description = SITE_DESCRIPTION,
+	image = FallbackImage,
+	noindex = false,
+	canonicalURL: canonicalPersonalizada,
+	ogType = 'website',
+} = Astro.props;
 
-const { title, description = SITE_DESCRIPTION, image = FallbackImage } = Astro.props;
+const baseUrl = Astro.site ?? Astro.url;
+const canonicalLimpia = canonicalPersonalizada ? normalizarUrlExterna(canonicalPersonalizada) : '';
+const canonicalURL = canonicalLimpia || new URL(Astro.url.pathname, baseUrl).toString();
+const descripcionMeta = description.replace(/\s+/g, ' ').trim() || SITE_DESCRIPTION;
+
+const escalaBusiness = Math.min(1, FallbackImage.width / 1200, FallbackImage.height / 630);
+const businessW = Math.max(1, Math.round(1200 * escalaBusiness));
+const businessH = Math.max(1, Math.round(630 * escalaBusiness));
+const businessImageOptimizada = await getImage({
+	src: FallbackImage,
+	width: businessW,
+	height: businessH,
+	fit: 'cover',
+	format: 'jpeg',
+});
+const businessImageURL = new URL(businessImageOptimizada.src, baseUrl).toString();
+
+let imageSrc: string;
+let ogWidth: number | undefined;
+let ogHeight: number | undefined;
+if (typeof image === 'string') {
+	imageSrc = image;
+} else if (image === FallbackImage || image.format === 'svg') {
+	// Redes sociales (WhatsApp, Facebook, X) no renderizan SVG en og:image; usamos la versión JPEG de respaldo
+	imageSrc = businessImageOptimizada.src;
+	ogWidth = businessW;
+	ogHeight = businessH;
+} else {
+	const escalaOg = Math.min(1, image.width / 1200, image.height / 630);
+	const targetOgW = Math.max(1, Math.round(1200 * escalaOg));
+	const targetOgH = Math.max(1, Math.round(630 * escalaOg));
+	const ogOptimizada = await getImage({
+		src: image,
+		width: targetOgW,
+		height: targetOgH,
+		fit: 'cover',
+		format: 'jpeg',
+	});
+	imageSrc = ogOptimizada.src;
+	ogWidth = targetOgW;
+	ogHeight = targetOgH;
+}
+
+const ogImageURL = new URL(imageSrc, baseUrl).toString();
+const { direccion, telefonos, telefonoPrincipal, correo, sameAs } = await obtenerDatosContacto();
+const palabrasClave = SITE_KEYWORDS.split(',').map((k) => k.trim()).filter(Boolean);
+
+// Datos estructurados JSON-LD genéricos para SEO local (negocio gastronómico / restaurante)
+const jsonLdNegocio = {
+	'@context': 'https://schema.org',
+	'@type': 'FoodEstablishment',
+	'@id': `${SITE_URL.replace(/\/+$/, '')}/#business`,
+	name: SITE_TITLE,
+	description: SITE_DESCRIPTION,
+	url: SITE_URL,
+	image: businessImageURL,
+	telephone: telefonoPrincipal?.numero ? `+${telefonoPrincipal.numero}` : undefined,
+	email: correo || undefined,
+	sameAs: sameAs.length > 0 ? sameAs : undefined,
+	address: direccion
+		? {
+				'@type': 'PostalAddress',
+				streetAddress: direccion,
+			}
+		: undefined,
+	contactPoint:
+		telefonos.length > 1
+			? telefonos.map((tel) => ({
+					'@type': 'ContactPoint',
+					telephone: `+${tel.numero}`,
+					contactType: tel.etiqueta || 'customer service',
+				}))
+			: undefined,
+	knowsAbout: palabrasClave.length > 0 ? palabrasClave : undefined,
+};
+
+const jsonLdSeguro = JSON.stringify(jsonLdNegocio).replace(/</g, '\\u003c');
 ---
 <!-- Global Metadata -->
 <meta charset="utf-8" />
@@ -25,37 +119,53 @@ const { title, description = SITE_DESCRIPTION, image = FallbackImage } = Astro.p
 	rel="alternate"
 	type="application/rss+xml"
 	title={SITE_TITLE}
-	href={new URL('rss.xml', Astro.site)}
+	href={new URL('rss.xml', baseUrl)}
 />
 <meta name="generator" content={Astro.generator} />
+
+{noindex && <meta name="robots" content="noindex, nofollow" />}
 
 <Font cssVariable="--font-atkinson" preload />
 
 <!-- Inicialización temprana del tema para evitar parpadeo (FOUC) -->
-<script is:inline>
+<script is:inline data-tema-claro={TEMA_CLARO} data-tema-oscuro={TEMA_OSCURO}>
 	(function () {
-		const TEMA_CLARO = 'caramellatte';
-		const TEMA_OSCURO = 'coffee';
-		const temaGuardado = localStorage.getItem('preferencia-tema');
+		const scriptEl = document.currentScript;
+		const temaClaro = scriptEl?.getAttribute('data-tema-claro') || 'caramellatte';
+		const temaOscuro = scriptEl?.getAttribute('data-tema-oscuro') || 'coffee';
+		let temaGuardado = null;
+		try {
+			temaGuardado = localStorage.getItem('preferencia-tema');
+		} catch (e) {}
 		const sistemaOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
 		const esOscuro = temaGuardado === 'oscuro' || (!temaGuardado && sistemaOscuro);
-		document.documentElement.setAttribute('data-theme', esOscuro ? TEMA_OSCURO : TEMA_CLARO);
+		document.documentElement.setAttribute('data-theme', esOscuro ? temaOscuro : temaClaro);
+		document.documentElement.classList.toggle('dark', esOscuro);
 	})();
 </script>
 
 <!-- Canonical URL -->
-<link rel="canonical" href={canonicalURL} />
+{!noindex && <link rel="canonical" href={canonicalURL} />}
 
 <!-- Primary Meta Tags -->
 <title>{title}</title>
-<meta name="description" content={description} />
+<meta name="description" content={descripcionMeta} />
 
 <!-- Open Graph / Facebook -->
-<meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
+<meta property="og:type" content={ogType} />
+{!noindex && <meta property="og:url" content={canonicalURL} />}
 <meta property="og:title" content={title} />
-<meta property="og:description" content={description} />
-<meta property="og:image" content={new URL(image.src, Astro.url)} />
+<meta property="og:description" content={descripcionMeta} />
+<meta property="og:image" content={ogImageURL} />
+{ogWidth && <meta property="og:image:width" content={String(ogWidth)} />}
+{ogHeight && <meta property="og:image:height" content={String(ogHeight)} />}
+<meta property="og:image:alt" content={title} />
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={descripcionMeta} />
+<meta name="twitter:image" content={ogImageURL} />
+
+<!-- JSON-LD SEO Local -->
+{!noindex && <script is:inline type="application/ld+json" set:html={jsonLdSeguro} />}

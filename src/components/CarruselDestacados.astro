@@ -1,32 +1,39 @@
 ---
 // Ofertas destacadas
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
 import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
-import { Menu } from '../consts';
+import { Menu, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { ordenarProductos } from '../data/productos';
 import VistaProducto from './VistaProducto.astro';
 
-const productos = await getCollection('productos');
+const productos = ordenarProductos(await getCollection('productos'));
 // Agregamos la validación de stock al filtro de destacados
-const destacados = productos.filter((producto: CollectionEntry<'productos'>) => producto.data.destacado === true && producto.data.disponibilidad
+const destacados = productos.filter(
+    (producto: CollectionEntry<'productos'>) => producto.data.destacado === true && producto.data.disponibilidad
 );
-const esmenu= Menu;
+const esmenu = Menu;
 ---
-{destacados.length > 0 && (
-    <section class="relative w-full mb-12">
-<!-- Agregamos un ID, select-none y cambios de cursor -->
-        <div id="carrusel-hero" class="carousel w-full scroll-smooth cursor-grab active:cursor-grabbing select-none overflow-x-auto no-scrollbar">
+{destacados.length > 0 ? (
+    <section class="relative w-full mb-12" aria-label="Productos destacados">
+<!-- Carrusel Hero -->
+        <div
+            id="carrusel-hero"
+            class="carousel w-full motion-safe:scroll-smooth cursor-grab active:cursor-grabbing select-none overflow-x-auto no-scrollbar"
+        >
             {destacados.map((producto: CollectionEntry<'productos'>, index: number) => (
-                <div id={`slide-${index}`} class="carousel-item relative w-full snap-start">
+                <div id={`slide-${index}`} data-hero-slide class="carousel-item relative w-full snap-start">
                     <div class="hero min-h-[60vh] bg-base-200 pb-12 lg:pb-0 pointer-events-none">
 <!-- pointer-events-auto a los elementos interactivos para que el drag funcione sobre el fondo -->
                         <div class="hero-content flex-col lg:flex-row-reverse w-full max-w-7xl justify-between px-4 py-8 lg:p-12 pointer-events-auto">
 <!-- draggable="false" para evitar el "ghost drag" de la imagen -->
-                            <Image 
-                            src={producto.data.imagenPrincipal} 
-                            alt={producto.data.nombre} 
-                            draggable="false"
-                            class="w-full max-w-xs sm:max-w-sm lg:max-w-lg object-contain drop-shadow-2xl mb-8 lg:mb-0 rounded-xl"
+                            <Image
+                                src={producto.data.imagenPrincipal}
+                                alt={producto.data.nombre}
+                                width={Math.min(960, producto.data.imagenPrincipal.width)}
+                                draggable="false"
+                                loading={index === 0 ? 'eager' : 'lazy'}
+                                fetchpriority={index === 0 ? 'high' : undefined}
+                                class="w-full max-w-xs sm:max-w-sm lg:max-w-lg object-contain drop-shadow-2xl mb-8 lg:mb-0 rounded-xl"
                             />
                             <div class="max-w-xl flex flex-col items-center text-center lg:items-start lg:text-left w-full">
                                 <p class="text-xs md:text-sm uppercase tracking-[0.2em] opacity-60 mb-3 font-semibold flex items-center gap-2">
@@ -35,20 +42,25 @@ const esmenu= Menu;
                                         <span class="badge badge-warning font-extrabold tracking-normal">¡{producto.data.promocion}!</span>
                                     )}
                                 </p>
-                                <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-4">
-                                    {producto.data.nombre}
-                                </h1>
+                                {index === 0 ? (
+                                    <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-4">
+                                        {producto.data.nombre}
+                                    </h1>
+                                ) : (
+                                    <h2 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-4">
+                                        {producto.data.nombre}
+                                    </h2>
+                                )}
                                 <p class="text-base sm:text-lg opacity-80 mb-8 line-clamp-2">
                                     {producto.data.descripcion}
                                 </p>
-                                {esmenu ?
-                                    <VistaProducto producto={producto} />
-                                :
+                                {esmenu ? (
+                                    <VistaProducto producto={producto} prefijoId="hero" />
+                                ) : (
                                     <a href={`/productos/${producto.id}`} class="btn btn-primary btn-md lg:btn-lg rounded-none px-8 w-full sm:w-auto">
                                         Haz un pedido
                                     </a>
-                                }
-                                
+                                )}
                             </div>
                         </div>
                     </div>
@@ -56,59 +68,145 @@ const esmenu= Menu;
             ))}
         </div>
         {destacados.length > 1 && (
-            <div class="absolute bottom-4 w-full flex justify-center gap-3">
-                {destacados.map((_, index: number) => (
-                    <a 
-                    href={`#slide-${index}`} 
-                    class="w-3 h-3 rounded-full bg-base-content/20 hover:bg-base-content transition-colors focus:bg-base-content"
-                    aria-label={`Ir al producto destacado ${index + 1}`}
+            <div class="absolute bottom-4 w-full flex justify-center gap-2">
+                {destacados.map((producto, index: number) => (
+                    <button
+                        type="button"
+                        data-hero-dot={index}
+                        class="group min-w-6 min-h-6 flex items-center justify-center cursor-pointer"
+                        aria-label={`Ir a ${producto.data.nombre}`}
+                        aria-current={index === 0 ? 'true' : 'false'}
                     >
-                    </a>
+                        <span
+                            data-dot-visual
+                            aria-hidden="true"
+                            class:list={[
+                                'block h-2.5 rounded-full transition-all duration-200',
+                                index === 0 ? 'w-6 bg-primary' : 'w-2.5 bg-base-content/25 group-hover:bg-base-content/50',
+                            ]}
+                        />
+                    </button>
                 ))}
             </div>
         )}
     </section>
+) : (
+    <section class="hero min-h-[45vh] bg-base-200 mb-12 px-4 py-16">
+        <div class="hero-content text-center max-w-3xl">
+            <div>
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight mb-4">
+                    {SITE_TITLE}
+                </h1>
+                <p class="text-base sm:text-lg opacity-80 mb-8 leading-relaxed">
+                    {SITE_DESCRIPTION}
+                </p>
+                <a href="/productos" class="btn btn-primary btn-lg rounded-none px-8">
+                    Explorar menú
+                </a>
+            </div>
+        </div>
+    </section>
 )}
-<!-- Lógica de arrastre para PC -->
-<script is:inline>
+<!-- Lógica de arrastre para PC y navegación por puntos -->
+<script>
     const slider = document.getElementById('carrusel-hero');
+    const slides = Array.from(document.querySelectorAll<HTMLElement>('#carrusel-hero [data-hero-slide]'));
+    const dots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-hero-dot]'));
+
     if (slider) {
+        const prefersReducedMotion = () =>
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const actualizarDots = (indice: number) => {
+            dots.forEach((dot, i) => {
+                const activo = i === indice;
+                const visual = dot.querySelector<HTMLElement>('[data-dot-visual]');
+                if (visual) {
+                    visual.classList.toggle('w-6', activo);
+                    visual.classList.toggle('bg-primary', activo);
+                    visual.classList.toggle('w-2.5', !activo);
+                    visual.classList.toggle('bg-base-content/25', !activo);
+                }
+                dot.setAttribute('aria-current', activo ? 'true' : 'false');
+            });
+        };
+
+        dots.forEach((dot, index) => {
+            dot.addEventListener('click', () => {
+                const objetivo = slides[index];
+                if (!objetivo) return;
+                actualizarDots(index);
+                slider.scrollTo({
+                    left: objetivo.offsetLeft,
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                });
+            });
+        });
+
+        let rafId: number | null = null;
+        slider.addEventListener(
+            'scroll',
+            () => {
+                if (slides.length <= 1) return;
+                if (rafId !== null) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(() => {
+                    const width = slider.clientWidth || 1;
+                    const idx = Math.round(slider.scrollLeft / width);
+                    actualizarDots(Math.max(0, Math.min(slides.length - 1, idx)));
+                });
+            },
+            { passive: true }
+        );
+
         let isDown = false;
         let isDragging = false;
-        let startX;
-        let scrollLeft;
+        let startX = 0;
+        let scrollLeft = 0;
+
+        const estaEnDialog = (target: EventTarget | null): boolean =>
+            target instanceof Element && Boolean(target.closest('dialog'));
+
         slider.addEventListener('mousedown', (e) => {
+            if (estaEnDialog(e.target)) return;
             isDown = true;
             isDragging = false;
             startX = e.pageX - slider.offsetLeft;
             scrollLeft = slider.scrollLeft;
-// Quitamos el snap temporalmente para que el arrastre no pelee con el imán de CSS
             slider.style.scrollSnapType = 'none';
+            slider.style.scrollBehavior = 'auto';
         });
         slider.addEventListener('mouseleave', () => {
             isDown = false;
+            isDragging = false;
             slider.style.scrollSnapType = '';
+            slider.style.scrollBehavior = '';
         });
         slider.addEventListener('mouseup', () => {
             isDown = false;
             slider.style.scrollSnapType = '';
+            slider.style.scrollBehavior = '';
         });
         slider.addEventListener('mousemove', (e) => {
-            if (!isDown) return;
+            if (!isDown || estaEnDialog(e.target)) return;
             const x = e.pageX - slider.offsetLeft;
             if (Math.abs(x - startX) > 5) {
                 isDragging = true;
             }
             e.preventDefault();
-            const walk = (x - startX) * 1.5; // Multiplicador de velocidad (1.5x)
+            const walk = (x - startX) * 1.5;
             slider.scrollLeft = scrollLeft - walk;
         });
-        slider.addEventListener('click', (e) => {
-            if (isDragging) {
-                e.preventDefault();
-                e.stopPropagation();
-                isDragging = false;
-            }
-        }, true);
+        slider.addEventListener(
+            'click',
+            (e) => {
+                if (estaEnDialog(e.target)) return;
+                if (isDragging) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    isDragging = false;
+                }
+            },
+            true
+        );
     }
 </script>

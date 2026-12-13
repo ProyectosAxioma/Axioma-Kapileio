@@ -1,0 +1,12 @@
+---
+interface Props {
+	prefijo: string;
+}
+
+const { prefijo } = Astro.props;
+const html = (await Astro.slots.render('default')).replace(
+	/\bid="([^"]+)"/g,
+	(_, id: string) => `id="${prefijo}-${id}"`
+);
+---
+<Fragment set:html={html} />

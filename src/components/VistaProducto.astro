@@ -1,51 +1,106 @@
 ---
-import { Image } from 'astro:assets';
+import { getImage } from 'astro:assets';
 import { render, type CollectionEntry } from 'astro:content';
 import { Icon } from 'astro-icon/components';
-import { Menu, SITE_CONTACTO } from '../consts';
+import { Menu } from '../consts';
+import { obtenerDatosContacto } from '../data/contacto';
+import { formatearPrecio } from '../utils/formato';
+import ContenidoModal from './ContenidoModal.astro';
 
 interface Props {
     producto: CollectionEntry<'productos'>;
     textoBoton?: string;
     claseBoton?: string;
+    prefijoId?: string;
 }
 
-const { 
-    producto, 
-    textoBoton = "Ver detalles", 
-    claseBoton = "btn btn-primary btn-md lg:btn-lg rounded-none px-8 w-full sm:w-auto" 
+const {
+    producto,
+    textoBoton = 'Ver detalles',
+    claseBoton = 'btn btn-primary btn-md lg:btn-lg rounded-none px-8 w-full sm:w-auto',
+    prefijoId = '',
 } = Astro.props;
 
-const { Content } = await render(producto);
-const modalId = `modal-${producto.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+const tieneDetalles = Boolean(producto.body?.trim());
+const { Content } = tieneDetalles ? await render(producto) : { Content: null };
+const prefijoLimpio = prefijoId ? `${prefijoId.replace(/[^a-zA-Z0-9_-]/g, '-')}-` : '';
+const modalId = `modal-${prefijoLimpio}${producto.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+
+const imagenesRaw = [
+    producto.data.imagenPrincipal,
+    ...(producto.data.imagenesSecundarias || []),
+].filter((img, idx, arr) => arr.findIndex((other) => other.src === img.src) === idx);
+
+const imagenesGaleria = await Promise.all(
+    imagenesRaw.map(async (img) => {
+        const esSvg = img.format === 'svg';
+        const anchoObjetivo = esSvg ? img.width : Math.min(1000, img.width);
+        const altoObjetivo = esSvg
+            ? img.height
+            : Math.max(1, Math.round((img.height * anchoObjetivo) / img.width));
+        const principal = esSvg
+            ? { src: img.src }
+            : await getImage({ src: img, width: anchoObjetivo, format: 'webp' });
+        const miniatura = esSvg
+            ? { src: img.src }
+            : await getImage({ src: img, width: 160, height: 160, format: 'webp' });
+        return {
+            fullSrc: principal.src,
+            thumbSrc: miniatura.src,
+            width: anchoObjetivo,
+            height: altoObjetivo,
+        };
+    })
+);
 
 const tienePromo = Boolean(producto.data.promocion && producto.data.promocion !== 'ninguna');
-const precioFinal = producto.data.precioDescuento && producto.data.precioDescuento < producto.data.precio 
-    ? producto.data.precioDescuento 
-    : producto.data.precio;
+const precioDescuento = producto.data.precioDescuento;
+const tieneDescuento =
+    typeof precioDescuento === 'number' &&
+    precioDescuento > 0 &&
+    precioDescuento < producto.data.precio;
+const precioFinal = tieneDescuento ? precioDescuento : producto.data.precio;
+const porcentajeDescuento = tieneDescuento
+    ? Math.round(((producto.data.precio - precioDescuento) / producto.data.precio) * 100)
+    : 0;
 const textoPromoWhatsApp = tienePromo ? ` (Promoción ${producto.data.promocion})` : '';
-const mensaje = `Hola, me interesa el producto "${producto.data.nombre}"${textoPromoWhatsApp} que cuesta $${precioFinal}. ¿Aún está disponible?`;
-const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(mensaje)}`;
+const { whatsappPrincipal } = await obtenerDatosContacto();
+const mensaje = `Hola, me interesa el producto "${producto.data.nombre}"${textoPromoWhatsApp} que cuesta ${formatearPrecio(precioFinal)}. ¿Aún está disponible?`;
+const urlWhatsApp = whatsappPrincipal
+    ? `https://wa.me/${whatsappPrincipal}?text=${encodeURIComponent(mensaje)}`
+    : '';
 ---
 
-<button class={claseBoton} onclick={`document.getElementById('${modalId}').showModal()`}>
+<button type="button" class={claseBoton} data-open-modal={modalId}>
     {textoBoton}
 </button>
 
-<dialog id={modalId} class="modal modal-bottom sm:modal-middle text-left whitespace-normal">
-    <div class="modal-box w-11/12 max-w-4xl p-6 relative">
-        <!-- Botón X para cerrar -->
+<dialog
+    id={modalId}
+    aria-labelledby={`${modalId}-titulo`}
+    class="modal text-left whitespace-normal cursor-auto select-text"
+>
+    <div class="modal-box w-11/12 max-w-4xl mx-auto p-6 relative">
+<!-- Botón X para cerrar -->
         <form method="dialog">
-            <button class="btn btn-sm btn-circle btn-ghost absolute right-4 top-4 z-10">✕</button>
+            <button
+                class="btn btn-sm btn-circle btn-ghost absolute right-4 top-4 z-10"
+                aria-label="Cerrar ventana"
+            >
+                <Icon name="tabler:x-filled" class="w-5 h-5" />
+            </button>
         </form>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
-            <!-- Columna Izquierda: Galería Interactiva -->
+<!-- Columna Izquierda: Galería Interactiva -->
             <div class="flex flex-col gap-3 galeria-producto">
                 <div class="relative">
-                    <Image 
-                        src={producto.data.imagenPrincipal} 
-                        alt={producto.data.nombre} 
+                    <img
+                        src={imagenesGaleria[0].fullSrc}
+                        width={imagenesGaleria[0].width}
+                        height={imagenesGaleria[0].height}
+                        alt={producto.data.nombre}
+                        loading="lazy"
                         class="img-principal rounded-2xl shadow-lg w-full object-cover aspect-square transition-opacity duration-300"
                     />
                     {tienePromo && (
@@ -54,20 +109,26 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                         </span>
                     )}
                 </div>
-                {producto.data.imagenesSecundarias && (
+                {imagenesGaleria.length > 1 && (
                     <div class="flex gap-2 overflow-x-auto pb-2">
-                        <button type="button" class="miniatura-btn border-2 border-primary rounded-lg overflow-hidden flex-shrink-0 opacity-100">
-                            <Image 
-                                src={producto.data.imagenPrincipal} 
-                                alt="Miniatura principal" 
-                                class="w-16 h-16 sm:w-20 sm:h-20 object-cover"
-                            />
-                        </button>
-                        {producto.data.imagenesSecundarias.map((img: any, index: number) => (
-                            <button type="button" class="miniatura-btn border-2 border-transparent rounded-lg overflow-hidden flex-shrink-0 opacity-60 hover:opacity-100 transition-all">
-                                <Image 
-                                    src={img} 
-                                    alt={`Vista ${index + 2} de ${producto.data.nombre}`} 
+                        {imagenesGaleria.map((img, index) => (
+                            <button
+                                type="button"
+                                data-full-src={img.fullSrc}
+                                aria-label={`Ver vista ${index + 1} de ${producto.data.nombre}`}
+                                class:list={[
+                                    'miniatura-btn border-2 rounded-lg overflow-hidden flex-shrink-0 transition-all cursor-pointer',
+                                    index === 0
+                                        ? 'border-primary opacity-100'
+                                        : 'border-transparent opacity-60 hover:opacity-100',
+                                ]}
+                            >
+                                <img
+                                    src={img.thumbSrc}
+                                    width={80}
+                                    height={80}
+                                    loading="lazy"
+                                    alt={`Vista ${index + 1} de ${producto.data.nombre}`}
                                     class="w-16 h-16 sm:w-20 sm:h-20 object-cover"
                                 />
                             </button>
@@ -76,7 +137,7 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                 )}
             </div>
 
-            <!-- Columna Derecha: Detalles del Producto -->
+<!-- Columna Derecha: Detalles del Producto -->
             <div class="flex flex-col">
                 <div class="flex flex-wrap gap-2 mb-3">
                     {producto.data.destacado && (
@@ -96,19 +157,21 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                     )}
                 </div>
 
-                <h2 class="text-2xl md:text-3xl font-bold mb-3">{producto.data.nombre}</h2>
+                <h2 id={`${modalId}-titulo`} class="text-2xl md:text-3xl font-bold mb-3">{producto.data.nombre}</h2>
 
                 <div class="flex items-end flex-wrap gap-3 mb-4">
-                    {producto.data.precioDescuento && producto.data.precioDescuento < producto.data.precio ? (
+                    {tieneDescuento && precioDescuento !== undefined ? (
                         <>
-                            <p class="text-3xl font-bold text-error">${producto.data.precioDescuento}</p>
-                            <p class="text-xl font-semibold line-through opacity-50 mb-0.5">${producto.data.precio}</p>
-                            <div class="badge badge-error badge-outline ml-1 mb-1">
-                                -{Math.round(((producto.data.precio - producto.data.precioDescuento) / producto.data.precio) * 100)}%
-                            </div>
+                            <p class="text-3xl font-bold text-error">{formatearPrecio(precioDescuento)}</p>
+                            <p class="text-xl font-semibold line-through opacity-50 mb-0.5">{formatearPrecio(producto.data.precio)}</p>
+                            {porcentajeDescuento >= 1 && (
+                                <div class="badge badge-error badge-outline ml-1 mb-1">
+                                    -{porcentajeDescuento}%
+                                </div>
+                            )}
                         </>
                     ) : (
-                        <p class="text-3xl font-bold text-primary">${producto.data.precio}</p>
+                        <p class="text-3xl font-bold text-primary">{formatearPrecio(producto.data.precio)}</p>
                     )}
                     {tienePromo && (
                         <div class="badge badge-warning badge-lg font-extrabold mb-1">
@@ -121,16 +184,53 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                     {producto.data.descripcion}
                 </p>
 
-                <!-- Si NO es solo menú, mostramos el botón de ordenar por WhatsApp -->
+<!-- Si NO es solo menú, mostramos el botón de ordenar por WhatsApp -->
                 {!Menu && (
-                    <div class="mb-6">
+                    <div class="mb-6 space-y-3 compra-directa-vista">
                         {producto.data.disponibilidad ? (
-                            <a href={urlWhatsApp} target="_blank" rel="noopener noreferrer" class="btn btn-success w-full shadow-lg">
-                                <Icon name="tabler:brand-whatsapp" class="w-5 h-5" />
-                                Comprar ahora
-                            </a>
+                            urlWhatsApp ? (
+                                <>
+                                    <div class="flex items-start gap-2.5 select-none">
+                                        <input
+                                            id={`terminos-${modalId}`}
+                                            type="checkbox"
+                                            class="checkbox checkbox-primary checkbox-sm shrink-0 mt-0.5 check-terminos-vista"
+                                        />
+                                        <span class="text-xs sm:text-sm leading-5 text-base-content/80">
+                                            <label for={`terminos-${modalId}`} class="cursor-pointer">
+                                                He leído y acepto los
+                                            </label>{' '}
+                                            <a
+                                                href="/terminos"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="link link-primary font-semibold"
+                                            >
+                                                Términos y Condiciones
+                                            </a>.
+                                        </span>
+                                    </div>
+                                    <p class="text-error text-xs sm:text-sm font-medium hidden error-terminos-vista">
+                                        Debes aceptar los Términos y Condiciones para pedir por WhatsApp.
+                                    </p>
+                                    <a
+                                        href={urlWhatsApp}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="btn btn-success w-full shadow-lg btn-comprar-ahora-vista"
+                                    >
+                                        <Icon name="tabler:brand-whatsapp" class="w-5 h-5" />
+                                        Comprar ahora
+                                    </a>
+                                </>
+                            ) : (
+                                <a href="/contacto" class="btn btn-primary w-full shadow-lg">
+                                    <Icon name="tabler:message-circle" class="w-5 h-5" />
+                                    Consultar disponibilidad
+                                </a>
+                            )
                         ) : (
-                            <button class="btn btn-disabled w-full" disabled>
+                            <button type="button" class="btn btn-disabled w-full" disabled>
                                 <Icon name="tabler:shopping-cart-off" class="w-5 h-5" />
                                 Producto sin stock
                             </button>
@@ -138,10 +238,16 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                     </div>
                 )}
 
-                <div class="divider my-2">Más detalles</div>
-                <article class="prose prose-sm sm:prose-base text-base-content max-w-none overflow-y-auto max-h-48 pr-2">
-                    <Content />
-                </article>
+                {Content && (
+                    <>
+                        <div class="divider my-2">Más detalles</div>
+                        <article class="prose prose-sm sm:prose-base text-base-content max-w-none overflow-y-auto max-h-48 pr-2">
+                            <ContenidoModal prefijo={modalId}>
+                                <Content />
+                            </ContenidoModal>
+                        </article>
+                    </>
+                )}
             </div>
         </div>
 
@@ -153,24 +259,43 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
     </div>
 <!-- Cerrar al hacer clic fuera del modal -->
     <form method="dialog" class="modal-backdrop">
-        <button>close</button>
+        <button>Cerrar</button>
     </form>
 </dialog>
 
 <script>
-    document.querySelectorAll('.galeria-producto').forEach(galeria => {
+    if (!document.documentElement.dataset.vistaProductoInit) {
+        document.documentElement.dataset.vistaProductoInit = 'true';
+
+        document.addEventListener('click', (e) => {
+            const target = e.target instanceof Element ? e.target : null;
+            const btnAbrir = target?.closest<HTMLButtonElement>('[data-open-modal]');
+            if (!btnAbrir) return;
+            const modalId = btnAbrir.getAttribute('data-open-modal');
+            if (!modalId) return;
+            const modal = document.getElementById(modalId) as HTMLDialogElement | null;
+            if (modal && typeof modal.showModal === 'function') {
+                modal.showModal();
+            }
+        });
+    }
+
+    document.querySelectorAll<HTMLElement>('.galeria-producto').forEach((galeria) => {
+        if (galeria.dataset.initialized === 'true') return;
+        galeria.dataset.initialized = 'true';
+
         const imgPrincipal = galeria.querySelector('.img-principal') as HTMLImageElement | null;
-        const botones = galeria.querySelectorAll('.miniatura-btn');
+        const botones = galeria.querySelectorAll<HTMLButtonElement>('.miniatura-btn');
 
         if (imgPrincipal && botones.length > 0) {
-            botones.forEach(boton => {
+            botones.forEach((boton) => {
                 boton.addEventListener('click', () => {
-                    const imgMiniatura = boton.querySelector('img');
-                    if (imgMiniatura) {
-                        imgPrincipal.src = imgMiniatura.src;
-                        imgPrincipal.srcset = imgMiniatura.srcset;
+                    const fullSrc = boton.getAttribute('data-full-src');
+                    if (fullSrc) {
+                        imgPrincipal.src = fullSrc;
+                        imgPrincipal.removeAttribute('srcset');
 
-                        botones.forEach(b => {
+                        botones.forEach((b) => {
                             b.classList.remove('border-primary', 'opacity-100');
                             b.classList.add('border-transparent', 'opacity-60');
                         });
@@ -178,6 +303,31 @@ const urlWhatsApp = `https://wa.me/${SITE_CONTACTO}?text=${encodeURIComponent(me
                         boton.classList.add('border-primary', 'opacity-100');
                     }
                 });
+            });
+        }
+    });
+
+    document.querySelectorAll<HTMLElement>('.compra-directa-vista').forEach((bloque) => {
+        if (bloque.dataset.initialized === 'true') return;
+        bloque.dataset.initialized = 'true';
+
+        const check = bloque.querySelector('.check-terminos-vista') as HTMLInputElement | null;
+        const error = bloque.querySelector('.error-terminos-vista') as HTMLElement | null;
+        const btn = bloque.querySelector('.btn-comprar-ahora-vista') as HTMLAnchorElement | null;
+
+        if (check && error) {
+            check.addEventListener('change', () => {
+                if (check.checked) error.classList.add('hidden');
+            });
+        }
+
+        if (btn && check) {
+            btn.addEventListener('click', (e) => {
+                if (!check.checked) {
+                    e.preventDefault();
+                    if (error) error.classList.remove('hidden');
+                    check.focus();
+                }
             });
         }
     });

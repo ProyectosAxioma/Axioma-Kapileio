@@ -7,7 +7,19 @@ import keystatic from '@keystatic/astro';
 import sitemap from '@astrojs/sitemap';
 import { SITE_URL } from './src/consts';
 
-const isDev = process.env.NODE_ENV !== 'production';
+function keystaticSoloDev() {
+    const integracion = keystatic();
+    return {
+        name: 'keystatic-solo-dev',
+        hooks: {
+            'astro:config:setup': (options) => {
+                if (options.command === 'dev') {
+                    return integracion.hooks['astro:config:setup']?.(options);
+                }
+            },
+        },
+    };
+}
 
 export default defineConfig({
     site: SITE_URL,
@@ -19,9 +31,9 @@ export default defineConfig({
         }),
         icon(),
         react(),
-// En modo estático (ej. demo en GitHub Pages), Keystatic solo se carga en desarrollo (astro dev).
-// Cuando conectes un adaptador SSR (Netlify/Vercel), puedes descomentar keystatic() para producción.
-        ...(isDev ? [keystatic()] : []),
+// En compilación estática, Keystatic solo se carga en desarrollo (`astro dev`).
+// Cuando conectes un adaptador SSR (Netlify/Vercel), reemplaza `keystaticSoloDev()` por `keystatic()`.
+        keystaticSoloDev(),
     ],
 
     fonts: [

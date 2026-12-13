@@ -1,11 +1,11 @@
 ---
 import { Image } from 'astro:assets';
-import { getCollection } from 'astro:content';
-import BaseHead from '../../components/BaseHead.astro';
-import Footer from '../../components/Footer.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { Icon } from 'astro-icon/components';
 import FormattedDate from '../../components/FormattedDate.astro';
-import Header from '../../components/Header.astro';
+import Layout from '../../layouts/Layout.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+
 // Obtenemos los posts, filtramos los borradores y ordenamos por destacado y luego por fecha
 const posts = (await getCollection('blog'))
 	.filter((post) => !post.data.draft)
@@ -16,32 +16,37 @@ const posts = (await getCollection('blog'))
 		return b.data.pubDate.valueOf() - a.data.pubDate.valueOf();
 	});
 ---
-<!doctype html>
-<html lang="es-MX">
-	<head>
-		<BaseHead title={`Avisos y promociones | ${SITE_TITLE}`} description={SITE_DESCRIPTION} />
-	</head>
-	<body>
-		<Header />
-		<main class="container mx-auto px-4 py-12 max-w-7xl">
-			<h1 class="text-4xl md:text-5xl font-bold text-center mb-12">Avisos y promociones</h1>
+<Layout
+	title={`Avisos y promociones | ${SITE_TITLE}`}
+	description={`Avisos, novedades y promociones vigentes de ${SITE_TITLE}. ${SITE_DESCRIPTION}`}
+>
+	<main class="container mx-auto px-4 py-12 max-w-7xl">
+		<h1 class="text-4xl md:text-5xl font-bold text-center mb-12">Avisos y promociones</h1>
+		{posts.length > 0 ? (
 			<section>
 				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-					{posts.map((post: any, index: number) => (
-						<div class={`card bg-base-100 shadow-xl transition-transform hover:-translate-y-2 border border-base-200 ${index === 0 ? 'md:col-span-2 lg:col-span-3 md:flex-row' : ''}`}>
-							<figure class={index === 0 ? 'md:w-1/2' : ''}>
-  								<a href={`/avisos/${post.id}/`} class="w-full h-full block bg-base-200 rounded-xl overflow-hidden">
-    								{post.data.heroImage && (
-      									<Image 
-        								width={720} height={360} 
-        								src={post.data.heroImage} 
-        								alt={post.data.title} 
-        								class={`w-full object-cover ${index === 0 ? 'h-64 md:h-full' : 'h-48'}`} 
-      									/>
-    								)}
-  								</a>
-							</figure>
-							<div class={`card-body ${index === 0 ? 'md:w-1/2 justify-center' : ''}`}>
+					{posts.map((post: CollectionEntry<'blog'>, index: number) => (
+						<article
+							class:list={[
+								'card bg-base-100 shadow-xl transition-transform hover:-translate-y-2 border border-base-200',
+								{ 'md:col-span-2 lg:col-span-3 md:flex-row': index === 0 },
+							]}
+						>
+							{post.data.heroImage && (
+								<figure class={index === 0 ? 'md:w-1/2' : ''}>
+									<a href={`/avisos/${post.id}/`} class="w-full h-full block bg-base-200 rounded-xl overflow-hidden">
+										<Image
+											width={720}
+											height={360}
+											src={post.data.heroImage}
+											alt={post.data.title}
+											loading={index === 0 ? 'eager' : 'lazy'}
+											class={`w-full object-cover ${index === 0 ? 'h-64 md:h-full' : 'h-48'}`}
+										/>
+									</a>
+								</figure>
+							)}
+							<div class:list={['card-body', { 'md:w-1/2 justify-center': index === 0 && post.data.heroImage }]}>
 								<div class="flex items-center gap-2 mb-2">
 									{post.data.categoria && (
 										<span class="badge badge-primary badge-sm">{post.data.categoria}</span>
@@ -67,11 +72,18 @@ const posts = (await getCollection('blog'))
 									<a href={`/avisos/${post.id}/`} class="btn btn-neutral btn-sm">Leer artículo</a>
 								</div>
 							</div>
-						</div>
+						</article>
 					))}
 				</div>
 			</section>
-		</main>
-		<Footer />
-	</body>
-</html>
+		) : (
+			<div class="text-center py-16 px-6 bg-base-200 rounded-3xl border border-base-300 max-w-2xl mx-auto">
+				<div class="w-16 h-16 bg-primary/15 text-primary rounded-2xl flex items-center justify-center mx-auto mb-4">
+					<Icon name="tabler:info-circle" class="w-9 h-9" />
+				</div>
+				<h2 class="text-2xl font-bold mb-2">Aún no hay avisos publicados</h2>
+				<p class="opacity-70">Vuelve pronto para enterarte de nuestras novedades y promociones.</p>
+			</div>
+		)}
+	</main>
+</Layout>

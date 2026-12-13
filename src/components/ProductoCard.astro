@@ -1,28 +1,46 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { Menu } from '../consts';
+import { formatearPrecio } from '../utils/formato';
 import VistaProducto from './VistaProducto.astro';
 
 interface Props {
     titulo: string;
     precio: number;
-    precioDescuento?: number | null; // Opcional
-    promocion?: string | null; // Opcional ('ninguna' | '2x1' | '3x2')
-    imagen: any;
+    precioDescuento?: number | null;
+    promocion?: string | null;
+    imagen: ImageMetadata;
     disponible: boolean;
     url: string;
     producto?: CollectionEntry<'productos'>;
+    mostrarAgregar?: boolean;
 }
-const { titulo, precio, precioDescuento, promocion, imagen, disponible, url, producto } = Astro.props;
+const {
+    titulo,
+    precio,
+    precioDescuento,
+    promocion,
+    imagen,
+    disponible,
+    url,
+    producto,
+    mostrarAgregar = true,
+} = Astro.props;
 const esmenu = Menu;
 const promoFinal = promocion ?? producto?.data.promocion;
 const tienePromo = Boolean(promoFinal && promoFinal !== 'ninguna');
-const precioEfectivo = (precioDescuento && precioDescuento < precio) ? precioDescuento : precio;
+const tieneDescuento =
+    typeof precioDescuento === 'number' && precioDescuento > 0 && precioDescuento < precio;
+const precioEfectivo = tieneDescuento ? precioDescuento : precio;
 const idProducto = producto?.id || url.split('/').filter(Boolean).pop() || titulo;
-const srcImagen = typeof imagen === 'string' ? imagen : (imagen?.src || '');
+const srcImagenCarrito =
+    imagen.format === 'svg'
+        ? imagen.src
+        : (await getImage({ src: imagen, width: 120, height: 120, format: 'webp' })).src;
 ---
-<div class="card bg-base-100 w-full shadow-xl transition-transform hover:-translate-y-1">
+<div class="card bg-base-100 w-full h-full shadow-xl transition-transform hover:-translate-y-1">
     <figure class="relative">
         {esmenu ? (
             <Image src={imagen} alt={titulo} width={400} height={300} class="h-48 w-full object-cover" />
@@ -38,27 +56,27 @@ const srcImagen = typeof imagen === 'string' ? imagen : (imagen?.src || '');
         )}
     </figure>
     <div class="card-body">
-        <h2 class="card-title text-base sm:text-lg flex-wrap">
+        <h3 class="card-title text-base sm:text-lg flex-wrap">
             {esmenu ? (
                 <span>{titulo}</span>
             ) : (
                 <a href={url} class="hover:text-primary transition-colors">{titulo}</a>
             )}
             {disponible ? (
-                <div class="badge badge-success badge-sm">Stock</div>
+                <span class="badge badge-success badge-sm">Stock</span>
             ) : (
-                <div class="badge badge-error badge-sm">Agotado</div>
+                <span class="badge badge-error badge-sm">Agotado</span>
             )}
-        </h2>
+        </h3>
 <!-- Lógica de precios y promociones -->
         <div class="flex items-center flex-wrap gap-2 mt-1">
-            {precioDescuento && precioDescuento < precio ? (
+            {tieneDescuento && precioDescuento !== undefined && precioDescuento !== null ? (
                 <>
-                    <p class="text-xl font-bold text-error">${precioDescuento}</p>
-                    <p class="text-sm font-bold line-through opacity-50">${precio}</p>
+                    <p class="text-xl font-bold text-error">{formatearPrecio(precioDescuento)}</p>
+                    <p class="text-sm font-bold line-through opacity-50">{formatearPrecio(precio)}</p>
                 </>
             ) : (
-                <p class="text-xl font-bold">${precio}</p>
+                <p class="text-xl font-bold">{formatearPrecio(precio)}</p>
             )}
             {tienePromo && (
                 <span class="badge badge-warning badge-outline font-bold text-xs">
@@ -66,33 +84,36 @@ const srcImagen = typeof imagen === 'string' ? imagen : (imagen?.src || '');
                 </span>
             )}
         </div>
-        <div class="card-actions justify-end mt-4">
+        <div class="card-actions justify-end mt-auto pt-4">
             {esmenu && producto ? (
-                <VistaProducto 
-                    producto={producto} 
-                    textoBoton="Ver detalles" 
-                    claseBoton="btn btn-primary btn-sm sm:w-auto" 
+                <VistaProducto
+                    producto={producto}
+                    textoBoton="Ver detalles"
+                    claseBoton="btn btn-primary btn-sm sm:w-auto"
+                    prefijoId="card"
                 />
             ) : (
                 <>
-                    <a href={url} class="btn btn-outline btn-sm">Ver detalles</a>
+                    <a href={url} class={!esmenu && mostrarAgregar ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}>Ver detalles</a>
 <!-- Condicional para el botón de pedir -->
-                    {disponible ? (
-                        <button 
-                            type="button"
-                            class="btn btn-primary btn-sm sm:w-auto btn-agregar-carrito"
-                            data-id={idProducto}
-                            data-nombre={titulo}
-                            data-precio={precioEfectivo}
-                            data-promocion={promoFinal || 'ninguna'}
-                            data-imagen={srcImagen}
-                        >
-                            Agregar
-                        </button>
-                    ) : (
-                        <button class="btn btn-disabled btn-sm sm:w-auto" disabled>
-                            Agotado
-                        </button>
+                    {!esmenu && mostrarAgregar && (
+                        disponible ? (
+                            <button
+                                type="button"
+                                class="btn btn-primary btn-sm sm:w-auto btn-agregar-carrito"
+                                data-id={idProducto}
+                                data-nombre={titulo}
+                                data-precio={precioEfectivo}
+                                data-promocion={promoFinal || 'ninguna'}
+                                data-imagen={srcImagenCarrito}
+                            >
+                                Agregar
+                            </button>
+                        ) : (
+                            <button type="button" class="btn btn-disabled btn-sm sm:w-auto" disabled>
+                                Agotado
+                            </button>
+                        )
                     )}
                 </>
             )}

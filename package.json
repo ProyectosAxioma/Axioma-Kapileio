@@ -1,5 +1,5 @@
 {
-  "name": "popular-pegasi",
+  "name": "axioma-kapileio",
   "type": "module",
   "version": "0.0.1",
   "engines": {
@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
@@ -28,7 +29,9 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@tailwindcss/typography": "^0.5.20",
-    "daisyui": "^5.8.0"
+    "daisyui": "^5.8.0",
+    "typescript": "^6.0.3"
   }
 }
