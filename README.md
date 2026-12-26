@@ -2,7 +2,7 @@
 
 **Axioma Kapileio** es una plantilla moderna, rápida y personalizable diseñada para **restaurantes, cafeterías, taquerías y negocios de comida**. Cuenta con **carrito de pedidos sincronizado con el catálogo y cálculo automático de promociones (2x1, 3x2 y descuentos)**, envío de órdenes vía **WhatsApp**, **Modo Menú Digital** (para consulta en mesa sin carrito), sección de **Avisos y Promociones** y panel de administración **Keystatic CMS** (incluyendo singletons para Contacto/Redes, Sobre Nosotros y Términos), construida con **Astro**, **Tailwind CSS v4** y **DaisyUI v5**.
 
-Desarrollada por **[Proyectos Axioma](https://github.com/Proyectos-axioma/Axioma-Kapileio)** bajo licencia **MIT**.
+Desarrollada por **[Proyectos Axioma](https://github.com/ProyectosAxioma/Axioma-Kapileio)** bajo licencia **MIT**.
 
 ---
 
@@ -44,7 +44,7 @@ export const SITE_TITLE = 'Axioma Kapileio';
 export const SITE_DESCRIPTION = 'Plantilla moderna para restaurantes, menú digital y pedidos por WhatsApp.';
 export const SITE_KEYWORDS = 'restaurante, menú digital, comida tradicional, pedidos por WhatsApp, servicio a domicilio';
 export const SITE_PROPIETARIO = 'Proyectos Axioma'; // Autor por defecto en avisos/blog
-export const GITHUB_REPO = 'Proyectos-axioma/Axioma-Kapileio'; // usuario/repositorio para Keystatic
+export const GITHUB_REPO = 'ProyectosAxioma/Axioma-Kapileio'; // usuario/repositorio para Keystatic
 export const SITE_URL = 'https://tusitio.com'; // Dominio final de producción
 export const Menu = false; // false = Activa carrito y pedidos por WhatsApp | true = Modo menú de lectura en restaurante
 export const TEMA_CLARO = 'caramellatte';
@@ -118,7 +118,7 @@ Si deseas que el panel `/keystatic` esté disponible en producción (por ejemplo
 Este proyecto se distribuye bajo la **Licencia MIT**. Eres libre de usar, copiar, modificar y distribuir esta plantilla para proyectos personales o comerciales.
 
 ### 🔗 Sobre el icono de GitHub en el Footer
-En [`src/components/Footer.astro`](./src/components/Footer.astro), el icono de GitHub apunta por defecto a `https://github.com/Proyectos-axioma/Axioma-Kapileio` como firma del autor original.
+En [`src/components/Footer.astro`](./src/components/Footer.astro), el icono de GitHub apunta por defecto a `https://github.com/ProyectosAxioma/Axioma-Kapileio` como firma del autor original.
 
 Dependiendo de cómo gestiones el código de tu negocio, te recomendamos dos opciones:
 
@@ -144,8 +144,8 @@ Si por motivos comerciales tu repositorio es privado y prefieres remover el icon
 
 ## 🙌 Créditos, Transparencia y Agradecimientos
 
-- Creado y mantenido por **[Proyectos Axioma](https://github.com/Proyectos-axioma/Axioma-Kapileio)**.
-- Basado en la arquitectura de **[Axioma Ágora](https://github.com/Proyectos-axioma/Axioma-Agora)** y adaptado específicamente para el giro gastronómico (carrito con promociones 2x1/3x2, modo menú digital en mesa y avisos).
+- Creado y mantenido por **[Proyectos Axioma](https://github.com/ProyectosAxioma/Axioma-Kapileio)**.
+- Basado en la arquitectura de **[Axioma Ágora](https://github.com/ProyectosAxioma/Axioma-Agora)** y adaptado específicamente para el giro gastronómico (carrito con promociones 2x1/3x2, modo menú digital en mesa y avisos).
 - Construido inicialmente a partir de la plantilla oficial **[Astro Starter Kit: Blog](https://github.com/withastro/astro/tree/main/examples/blog)** (bajo licencia MIT).
 - El diseño original de la plantilla base de Astro estuvo inspirado en **[Bear Blog](https://github.com/HermanMartinus/bearblog/)** de [Herman Martinus](https://herman.bearblog.dev).
 - 🤖 **Nota sobre el uso de IA:** Durante el desarrollo de esta plantilla se utilizó Inteligencia Artificial (Gemini Pro y Argon) para la creación de algunos componentes y revisar el código.
